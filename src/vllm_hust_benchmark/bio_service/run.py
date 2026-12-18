@@ -87,6 +87,10 @@ def execute(root, mode, model, fixture, cpus, limit, settings=None):
     with record_device(root), host(root, plan) as client:
         if mode == "probe":
             probe(root, client, fixture, plan)
+        elif mode == "capacity":
+            from .load import run_capacity
+
+            run_capacity(root, client, fixture, plan)
         else:
             raise ValueError("Unknown measurement")
     save(root / "after.json", idle(plan["device"]))

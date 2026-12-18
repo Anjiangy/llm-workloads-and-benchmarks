@@ -24,13 +24,23 @@ def parser():
     replay = sub.add_parser("verify", help="Replay a sealed service run on CPU")
     replay.add_argument("--run", required=True, type=Path)
     replay.add_argument("--sha256")
-    for mode in ("probe",):
+    for mode in ("probe", "capacity"):
         cmd = sub.add_parser(mode)
         cmd.add_argument("--output", required=True, type=Path)
         cmd.add_argument("--model", required=True, type=Path)
         cmd.add_argument("--fixture", required=True, type=Path)
         cmd.add_argument("--limit", type=int, default=8)
         cmd.add_argument("--cpus")
+        if mode == "capacity":
+            cmd.add_argument("--concurrency", type=int, nargs="+", default=[1, 2, 4, 8])
+            cmd.add_argument(
+                "--rates", type=int, nargs="+", default=[1, 2, 3, 4, 6, 10]
+            )
+            cmd.add_argument("--seconds", type=int, default=12)
+            cmd.add_argument("--calls", type=int, default=6)
+            cmd.add_argument("--repeats", type=int, default=2)
+            cmd.add_argument("--slo-ms", required=True, type=int)
+            cmd.add_argument("--confirm", type=int, nargs=2, metavar=("RPS", "SECONDS"))
     return p
 
 
@@ -44,8 +54,27 @@ def dispatch(args):
     from ..bio import configure_scientist
 
     configure_scientist(Path(os.environ["BENCHMARK_SCIENTIST_ROOT"]))
+    settings = None
+    if args.action == "capacity":
+        from .load import capacity_plan
+
+        settings = capacity_plan(
+            args.concurrency,
+            args.rates,
+            args.seconds,
+            args.repeats,
+            args.calls,
+            args.slo_ms,
+            args.confirm,
+        )
     return execute(
-        args.output, args.action, args.model, load(args.fixture), args.cpus, args.limit
+        args.output,
+        args.action,
+        args.model,
+        load(args.fixture),
+        args.cpus,
+        args.limit,
+        settings,
     )
 
 

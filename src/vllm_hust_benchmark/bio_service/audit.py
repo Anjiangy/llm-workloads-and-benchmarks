@@ -222,6 +222,10 @@ def rebuild(root):
                 "Probe outcome differs",
             )
         details = dict(requests=records)
+    elif plan["mode"] == "capacity":
+        from .capacity import capacity
+
+        details = capacity(root, plan, windows, fixture, clients, records)
     else:
         raise ValueError("Unknown campaign")
     require(
