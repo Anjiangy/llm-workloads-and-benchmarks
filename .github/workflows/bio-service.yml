@@ -9,12 +9,6 @@ on:
       - '.github/workflows/bio-service.yml'
       - 'pyproject.toml'
   workflow_dispatch:
-    inputs:
-      tier:
-        description: Approved local host plan
-        type: choice
-        default: pr
-        options: [pr, device, periodic, candidate]
   schedule:
     - cron: '17 3 * * 1'
 
@@ -38,32 +32,3 @@ jobs:
         with:
           name: bio-pr
           path: ${{ runner.temp }}/bio-pr/latest.json
-
-  # Run only the trusted default branch on explicitly provisioned hardware.
-  # No untrusted PR code, raw inputs, or evidence paths are uploaded.
-  approved-host:
-    needs: contracts
-    if: >-
-      github.event_name != 'pull_request' &&
-      github.ref_name == github.event.repository.default_branch &&
-      vars.BIO_REGRESSION_ENABLED == 'true' &&
-      (github.event_name == 'schedule' || inputs.tier != 'pr')
-    runs-on: [self-hosted, linux, bio-regression]
-    concurrency: bio-regression-ascend
-    timeout-minutes: 360
-    env:
-      TIER: ${{ github.event_name == 'schedule' && 'periodic' || inputs.tier }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Execute approved local manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$TIER" in device|periodic|candidate) ;; *) exit 2 ;; esac
-          source "$BIO_REGRESSION_HOME/env.sh"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src:${PYTHONPATH:-}"
-          python -m vllm_hust_benchmark.bio service regression --tier "$TIER" \
-            --plan "$BIO_REGRESSION_HOME/$TIER.json" --rotation "$GITHUB_RUN_NUMBER" \
-            --output "$BIO_REGRESSION_HOME/runs/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

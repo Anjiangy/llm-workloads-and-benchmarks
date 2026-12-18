@@ -106,9 +106,23 @@ bio-benchmark service regression --tier candidate --plan candidate.json --output
 | archive | 用 `input` 和 `sha256` 指定 analytics 的 delivery.tar.zst。检查证据清单、数值与报告字节                                                                                                                                                                          |
 
 设备层至少有一个必测的 core 或
-measure。对适配器改动加入同驱动对照。改动共享路径时追加不同执行机制的分组。周期任务用轮次选组，同时安排历史档案复放和服务边界复核。候选层显式列出承诺范围。计划不接受自定义命令。CI
-仅在默认分支、可信自托管机、仓库变量 `BIO_REGRESSION_ENABLED=true` 时开放设备层。主机配置 `BIO_REGRESSION_HOME`，其中放置 env.sh、各层同名
-JSON 和本地证据库，禁止 PR 运行器持有这些权限。周任务及手动触发共用设备互斥队列。一次运行保持同一轮次，另起流水线会新建目录。
+measure。对适配器改动加入同驱动对照。改动共享路径时追加不同执行机制的分组。周期任务用轮次选组，同时安排历史档案复放和服务边界复核。候选层显式列出承诺范围。计划不接受自定义命令。
+
+GitHub Actions 在 PR、手动及每周触发时仅执行 GitHub 托管的 CPU 快检。设备、周期和候选任务由可信设备主机上的本地调度器调用同一
+CLI，主机独立管理受审源码、运行环境和证据。工作流不连接设备主机。
+
+以下命令可由主机的每周定时任务调用。预先激活设备环境、进入指定版本的干净源码目录，并将 `BIO_REGRESSION_HOME` 指向仓库外的计划与结果目录。共享同一设备的本地任务采用同一把锁。按
+UTC 周次轮转，每次创建独立输出目录。失败续跑时沿用原轮次和输出目录。
+
+```bash
+set -eu
+root="${BIO_REGRESSION_HOME:?}"
+mkdir -p "$root/runs"
+rotation=$(( $(date -u +%s) / 604800 ))
+run="$root/runs/periodic-$rotation-$(date -u +%Y%m%dT%H%M%SZ)"
+flock -n "$root/device.lock" bio-benchmark service regression --tier periodic \
+  --plan "$root/periodic.json" --rotation "$rotation" --output "$run"
+```
 
 服务门槛指定 `min_rate` 和 `slo_ms`。持续负载还要指定 `seconds`。容量必须从最低档连续通过到目标档。缺少对应档位、时长不足、基准不匹配或过期记为
 insufficient，门槛未过记为 regression，内容错误或质量失败记为 failed。档案复算通过只说明证据可重建，保留原性能结论。
