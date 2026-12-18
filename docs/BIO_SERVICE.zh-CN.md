@@ -116,3 +116,37 @@ insufficient，门槛未过记为 regression，内容错误或质量失败记为
 每次落盘 `plan.json`、每项的 `attempt-NNNN`、`receipt-NNNN.json` 及最新状态
 `latest.json`。设备释放不明时阻塞后续设备作业。失败返回非零。修复缺项后用相同命令和
 `--resume`。已有成功项须匹配冻结计划、版本、依赖、回执与原件摘要。改变配置、代码或轮次应另起目录。失败尝试不覆盖，尚未写完的尝试不会当成成功使用。
+
+## 4.5 候选版本报告
+
+按一次实际交付的目标版本和承诺范围准备 release.json。生成时需要同提交、干净的 Scientist 和 Bio 复算环境，构建和复算均需系统的
+zstd。结果目录必须是新路径。解包校验使用系统临时目录，建议设置足够空间的 `TMPDIR`。单次消耗包括展开后的回归目录和最大的一份解压档案。
+
+```bash
+bio-benchmark service release --plan release.json --output "$OUT/release"
+bio-benchmark service rebuild --package "$OUT/release/release.tar.zst" \
+  --sha256 "$TRUSTED_SHA256" --output "$OUT/rebuilt"
+```
+
+计划使用 `schema: bio.release.v1`。为避免误用过往成绩，填入 `label`、完整的 `scientist`
+提交、`device`（卡号字符串和设备型号组成的数组）、`required_cases`（目标用例 ID 数组）和
+`required_modes`（服务模式数组）。每个来源集合使用名称映射到输入对象，名称限字母、数字、下划线、点和连字符。对象填写 `path` 和预先核实的
+`sha256`，路径相对计划目录。四种集合如下。
+
+| 来源        | 需要的内容                                                                                           | 摘要覆盖              |
+| ----------- | ---------------------------------------------------------------------------------------------------- | --------------------- |
+| runs        | 四层的回归目录，允许同一层多次轮转。故障演练可增加 `expect_status`，列出预期失败任务状态，单列为负控 | latest.json           |
+| services    | 候选层必测服务原件，填写 `mode`。同一封存只填一次，包含用于对照的基准轮                              | seal.json             |
+| analytics   | 经过 archive 任务数值重放的离线交付包，`scope` 为 calibration 或 history                             | 整个 delivery.tar.zst |
+| comparisons | 可选的既有正式配对实验包，含 reports/formal、tests/formal-independent.json 和原始档案                | 整个 ZIP              |
+
+报告与原件放在 release.tar.zst 中。外部摘要见 release.sha256，分发时独立保管。包内 inputs/catalog.json 保存去掉绝对路径的计划。各输入可在
+inputs 下按集合和名称定位。复算只读取原件，忽略历史命令和原机器路径，不执行包内程序。
+
+默认 `rebuild` 在无设备、无 Scientist 的环境检查所有文件，重放 HTTP、回归回执、离线原始计时、已有质量检查及档案一致性，重建 matrix.json、report.md 和
+dashboard.html 并逐字节核对。增加 `--replay` 后，使用本地可信的同版本 Scientist 从三个核心分组的原始张量重新执行数值检查和成本分析。外部 A/B
+只导入其独立复核过的原结论。
+
+命令默认的 `passed` 表示报告构建或复算成功。发布门禁还须检查 `decision.status` 或增加 `--require-eligible`。blocked
+表示回归、数值或覆盖不满足门槛。review 表示存在待复核因素。eligible 表示满足本次登记的门槛。后二者都不代表下游质量经过认证。带门禁执行时只有 eligible
+可返回零。报告和复算命令均不会发版。

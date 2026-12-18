@@ -55,8 +55,8 @@ def chart(out, rows, key, field, label):
     )
 
 
-def draw_capacity(out, data):
-    out.section("容量与达标吞吐")
+def draw_capacity(out, data, title="容量与达标吞吐"):
+    out.section(title)
     highest = data["highest_contiguous_rps"]
     summary = (
         f"从最低档连续通过的最高到达率为 {highest} 请求/s。"

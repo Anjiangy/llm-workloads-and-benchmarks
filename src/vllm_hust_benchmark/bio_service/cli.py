@@ -14,6 +14,23 @@ from .oracle import prepare
 def parser():
     p = argparse.ArgumentParser(prog="bio-benchmark service", description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
+    for name, help_text in (
+        ("release", "Audit and package a candidate report"),
+        ("rebuild", "Reconstruct a release from a trusted digest"),
+    ):
+        cmd = sub.add_parser(name, help=help_text)
+        cmd.add_argument("--output", required=True, type=Path)
+        cmd.add_argument("--require-eligible", action="store_true")
+        if name == "release":
+            cmd.add_argument("--plan", type=Path, required=True)
+        else:
+            cmd.add_argument("--package", type=Path, required=True)
+            cmd.add_argument("--sha256", required=True)
+            cmd.add_argument(
+                "--replay",
+                action="store_true",
+                help="Recompute offline numerical comparisons with Scientist",
+            )
     check = sub.add_parser(
         "regression", help="Run a pinned regression tier, preserving attempts"
     )
@@ -65,6 +82,20 @@ def parser():
 
 
 def dispatch(args):
+    if args.action in {"release", "rebuild"}:
+        from . import packet
+
+        if args.action == "release" or args.replay:
+            from ..bio import configure_scientist
+
+            configure_scientist(Path(os.environ["BENCHMARK_SCIENTIST_ROOT"]))
+        if args.action == "release":
+            result = packet.publish(args.plan.resolve(), args.output)
+        else:
+            result = packet.rebuild(args.package, args.sha256, args.output, args.replay)
+        if args.require_eligible and result["decision"]["status"] != "eligible":
+            result.update(passed=False)
+        return result
     if args.action == "regression":
         from .regression import run
 
