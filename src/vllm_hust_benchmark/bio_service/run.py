@@ -91,6 +91,10 @@ def execute(root, mode, model, fixture, cpus, limit, settings=None):
             from .load import run_capacity
 
             run_capacity(root, client, fixture, plan)
+        elif mode == "stress":
+            from .stability import measure
+
+            measure(root, client, fixture, plan)
         else:
             raise ValueError("Unknown measurement")
     save(root / "after.json", idle(plan["device"]))

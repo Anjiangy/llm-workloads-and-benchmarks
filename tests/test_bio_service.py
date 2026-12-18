@@ -193,3 +193,56 @@ def test_budget_and_reverse_sweep():
     assert [k["rate"] for k in p["windows"] if k["kind"] == "open"] == [1, 3, 3, 1]
     with pytest.raises(ValueError):
         capacity_plan([2, 2], [4], 2, 1, 5, 100, None)
+
+
+def test_balanced_stability_order_and_sustained_arm():
+    from vllm_hust_benchmark.bio_service.stability import design, settings
+
+    plan = design(4, 151, 120, 3, 1200)
+    arms = plan["arms"]
+    assert [a["condition"] for a in arms[::2]].count("local") == 2
+    assert all(a["condition"] != b["condition"] for a, b in zip(arms[::2], arms[1::2]))
+    (long,) = [a for a in arms if a["seconds"]]
+    assert long["condition"] == "local"
+    assert [w["kind"] for w in settings(long, plan["config"], {})["windows"]] == [
+        "warm",
+        "cycle",
+        "cycle",
+        "soak",
+        "recovery",
+    ]
+    with pytest.raises(ValueError):
+        design(3, 151, 120, 3, 1200)
+
+
+def test_placement_checks_each_thread_and_process_start(tmp_path):
+    from vllm_hust_benchmark.bio_service.placement import audit
+    import json
+
+    target = tmp_path / "threads.jsonl"
+    plan = dict(schedule=dict(nodes={"0": 0, "1": 1}), cpus=dict(selected=[0]))
+    worker = dict(pid=100, pid_start_ticks=11)
+
+    def measure(rows):
+        target.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return audit(tmp_path, worker, 2, 100, plan)
+
+    def point(i):
+        return dict(
+            begin=i,
+            end=i + 1,
+            pid=100,
+            rss=15,
+            masks=[[0], [1]],
+            threads=[[100, 11, 0, 0, i], [101, 12, 0, 0, i]],
+        )
+
+    assert measure([point(4), point(8)])["active_nodes"] == {"0": 2}
+    bad = point(4)
+    bad["threads"][1] = [101, 12, 1, 1, 4]
+    with pytest.raises(ValueError):
+        measure([bad])
+    with pytest.raises(ValueError):
+        measure([point(4) | dict(pid=99)])
+    with pytest.raises(ValueError):
+        measure([point(104)])

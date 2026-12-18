@@ -138,6 +138,63 @@ def draw_capacity(out, data):
     )
 
 
+def draw_stability(out, data):
+    starts = data["starts"]
+    out.section("启动与工作线程")
+    out.text(
+        "local 表示按 NPU 拓扑限定 CPU，inherited 表示继承主机设置。活跃线程仅统计相邻采样间 CPU 时间增加的线程，节点取最后运行位置。两种条件分开记录，少量配对不作性能归因。"
+    )
+    out.table(
+        "序号|CPU 策略|就绪秒|绑定告警|线程数|活跃线程节点采样|采样 RSS 峰值 MiB|分配末值变化 MiB|预留末值变化 MiB|拒绝后恢复",
+        [
+            [
+                s["index"],
+                s["condition"],
+                fmt(s["lifecycle"]["ready_ms"], 1000),
+                "有" if s["plugin_warning"] else "未见",
+                s["placement"]["unique_threads"],
+                ", ".join(
+                    f"{k} × {v}" for k, v in s["placement"]["active_nodes"].items()
+                ),
+                mb(s["placement"]["rss_peak"]),
+                mb(s["allocated"][-1] - s["allocated"][0]),
+                mb(s["reserved"][-1] - s["reserved"][0]),
+                "通过" if s["recovered"] else "失败",
+            ]
+            for s in starts
+        ],
+    )
+    out.table(
+        "用例|逐对本地 / 继承延迟|几何平均",
+        [
+            [case, ", ".join(fmt(v) for v in trial["by_pair"]), fmt(trial["geomean"])]
+            for case, trial in data["local_over_inherited"].items()
+        ],
+    )
+    out.section("持续到达与恢复")
+    r = data["soak"]
+    out.text(
+        f"按每秒 {r['rate']} 个请求持续 {r['seconds']} 秒，p95 为 {r['latency_ms']['95']:.2f} ms，达标吞吐为 {r['goodput_s']:.3f} 请求/s。末段与首段的 p95 之比为 {data['late_over_early']:.3f}。仅对本窗口负责。"
+    )
+    slots = next(s["bins"] for s in starts if s["bins"])
+    out.table(
+        "起点秒|计划|发送|成功|拒绝|p50 ms|p95 ms",
+        [
+            [
+                fmt(w["start_s"]),
+                w["planned"],
+                w["sent"],
+                w["ok"],
+                w["rejected"],
+                fmt(w["p50_ms"]),
+                fmt(w["p95_ms"]),
+            ]
+            for w in slots
+        ],
+    )
+    chart(out, slots, "start_s", "p95_ms", "时间（秒） · p95 毫秒")
+
+
 def render(root, dest):
     receipt = verify(root)
     data = load(root / "report.json")
@@ -147,9 +204,11 @@ def render(root, dest):
     )
     t = data["totals"]
     out.text(
-        f"发送 {t['sent']} 个请求。已校验 {t['checked']} 个成功响应，质量失败 {t['failed']} 个。服务就绪耗时 {data['lifecycle']['ready_ms'] / 1000:.2f} 秒。"
+        f"发送 {t['sent']} 个请求。已校验 {t['checked']} 个成功响应，质量失败 {t['failed']} 个。"
     )
-    if data["mode"] == "capacity":
+    if data["mode"] == "stability":
+        draw_stability(out, data)
+    elif data["mode"] == "capacity":
         draw_capacity(out, data)
     else:
         out.table(

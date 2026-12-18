@@ -241,6 +241,10 @@ def rebuild(root):
         from .capacity import capacity
 
         details = capacity(root, plan, windows, fixture, clients, records)
+    elif plan["mode"] == "stress":
+        from .stability import stress
+
+        details = stress(root, plan, windows, fixture, clients, records)
     else:
         raise ValueError("Unknown campaign")
     require(
@@ -263,6 +267,10 @@ def rebuild(root):
 
 
 def verify(root, expected=None):
+    if (root / "study.json").exists():
+        from .stability import verify_study
+
+        return verify_study(root, expected)
     checksum = verify_seal(root, expected)
     result = rebuild(root)
     require(
