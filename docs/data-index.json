@@ -16,7 +16,7 @@
     "scripts"
   ],
   "linked_entrypoints": "docs/data-entrypoints.json",
-  "file_count": 16887,
+  "file_count": 16893,
   "collections": [
     {
       "path": "archive/concur-14b-tuned-20261205",
@@ -4774,6 +4774,20 @@
       "entrypoints_truncated": false
     },
     {
+      "path": "reports/superload-q35-dynamic-20261213",
+      "category": "reports-and-evidence",
+      "write_policy": "preserve-raw-version-analysis",
+      "file_count": 1,
+      "formats": {
+        ".md": 1
+      },
+      "entrypoint_count": 1,
+      "entrypoints": [
+        "reports/superload-q35-dynamic-20261213/README.md"
+      ],
+      "entrypoints_truncated": false
+    },
+    {
       "path": "reports/superload-q35-read-cache-20261213",
       "category": "reports-and-evidence",
       "write_policy": "preserve-raw-version-analysis",
@@ -4812,6 +4826,22 @@
       "entrypoint_count": 1,
       "entrypoints": [
         "reports/superload-sharegpt-20261130/README.md"
+      ],
+      "entrypoints_truncated": false
+    },
+    {
+      "path": "reports/swarmevolve-r11-20261210",
+      "category": "reports-and-evidence",
+      "write_policy": "preserve-raw-version-analysis",
+      "file_count": 3,
+      "formats": {
+        ".csv": 1,
+        ".md": 1,
+        ".png": 1
+      },
+      "entrypoint_count": 1,
+      "entrypoints": [
+        "reports/swarmevolve-r11-20261210/README.md"
       ],
       "entrypoints_truncated": false
     },
@@ -8029,7 +8059,7 @@
       "path": "website-publication/data",
       "category": "publication-source",
       "write_policy": "update-source-validate-publish",
-      "file_count": 314,
+      "file_count": 316,
       "formats": {
         ".csv": 1,
         ".gz": 9,
@@ -8038,7 +8068,7 @@
         ".md": 7,
         ".part-000": 3,
         ".part-001": 1,
-        ".png": 11,
+        ".png": 13,
         ".py": 2,
         ".sha256": 1,
         ".svg": 18,
