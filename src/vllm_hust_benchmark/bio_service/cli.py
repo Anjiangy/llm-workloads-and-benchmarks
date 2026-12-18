@@ -14,6 +14,16 @@ from .oracle import prepare
 def parser():
     p = argparse.ArgumentParser(prog="bio-benchmark service", description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
+    check = sub.add_parser(
+        "regression", help="Run a pinned regression tier, preserving attempts"
+    )
+    check.add_argument(
+        "--tier", choices=["pr", "device", "periodic", "candidate"], required=True
+    )
+    check.add_argument("--plan", type=Path)
+    check.add_argument("--output", type=Path, required=True)
+    check.add_argument("--rotation", type=int, default=0)
+    check.add_argument("--resume", action="store_true")
     oracle = sub.add_parser(
         "fixture", help="Import an accepted deterministic reference"
     )
@@ -55,6 +65,33 @@ def parser():
 
 
 def dispatch(args):
+    if args.action == "regression":
+        from .regression import run
+
+        spec = (
+            load(args.plan)
+            if args.plan
+            else dict(
+                schema="bio.regression.v1",
+                tier="pr",
+                jobs=[
+                    dict(
+                        name="bio-tests",
+                        kind="cpu",
+                        reason="Bio contracts, paths, analysis and failure controls",
+                    )
+                ],
+            )
+        )
+        if spec["tier"] != args.tier:
+            raise ValueError("Expected the selected tier and an explicit matching plan")
+        return run(
+            spec,
+            args.output,
+            args.plan.resolve().parent if args.plan else Path.cwd(),
+            args.rotation,
+            args.resume,
+        )
     if args.action == "fixture":
         data = prepare(args.reference, args.model, args.case)
         save(args.output, data)
@@ -109,7 +146,10 @@ def dispatch(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        print(json.dumps(dispatch(args), allow_nan=False, indent=2))
+        result = dispatch(args)
+        print(json.dumps(result, allow_nan=False, indent=2))
+        if not result.get("passed", True):
+            raise SystemExit(1)
     except (
         ValueError,
         RuntimeError,
