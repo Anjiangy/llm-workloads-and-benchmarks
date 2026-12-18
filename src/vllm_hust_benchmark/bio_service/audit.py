@@ -25,6 +25,21 @@ def reconcile(clients, server, fixture, ready, stop, limit):
     client = unique(clients)
     peer = unique(server)
     require(client and set(client) == set(peer), "Client/server request mismatch")
+    # The front-door policy is based on overlapping HTTP requests, not on
+    # the number of requests submitted by the load generator.
+    active = set()
+    timeline = [(s["received"], 1, s["id"]) for s in server] + [
+        (s["closed"], 0, s["id"]) for s in server
+    ]
+    for _, opening, uid in sorted(timeline):
+        if opening:
+            require(
+                peer[uid]["active_before"] == len(active), "Incorrect HTTP concurrency"
+            )
+            active.add(uid)
+        else:
+            require(uid in active, "HTTP response precedes request")
+            active.remove(uid)
     natives = set()
     out = []
     for uid, c in client.items():

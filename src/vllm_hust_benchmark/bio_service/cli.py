@@ -21,6 +21,9 @@ def parser():
     oracle.add_argument("--case", required=True, action="append")
     oracle.add_argument("--model", required=True, type=Path)
     oracle.add_argument("--output", required=True, type=Path)
+    render = sub.add_parser("render", help="Verify evidence and build a dashboard")
+    render.add_argument("--run", required=True, type=Path)
+    render.add_argument("--output", required=True, type=Path)
     replay = sub.add_parser("verify", help="Replay a sealed service run on CPU")
     replay.add_argument("--run", required=True, type=Path)
     replay.add_argument("--sha256")
@@ -49,6 +52,10 @@ def dispatch(args):
         data = prepare(args.reference, args.model, args.case)
         save(args.output, data)
         return dict(oracle=identity(data), cases=list(data["cases"]))
+    if args.action == "render":
+        from .render import render
+
+        return render(args.run, args.output)
     if args.action == "verify":
         return verify(args.run, args.sha256)
     from ..bio import configure_scientist
