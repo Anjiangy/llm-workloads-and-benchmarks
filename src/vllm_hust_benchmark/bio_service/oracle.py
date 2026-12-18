@@ -22,6 +22,24 @@ def prepare(directory, model, cases):
         and native["profile_id"] == ref["profile_id"],
         "Unqualified reference",
     )
+    assets = inventory(model)
+    for filename in ["assets.json", "assets-after.json"]:
+        audit = load(directory.parents[1] / filename)
+        profile = audit["profiles"][native["profile_id"]]
+        require(
+            audit["passed"]
+            and profile["passed"]
+            and all(
+                checksum
+                == (
+                    profile["runtime_config_sha256"]
+                    if name == "config.json"
+                    else profile["files"]["runtime/" + name]["sha256"]
+                )
+                for name, checksum in assets.items()
+            ),
+            "Model differs from registered reference",
+        )
     expected = directory / "reference.safetensors"
     require(digest(expected) == ref["tensors_sha256"], "Changed reference tensor")
     tensors = load_file(expected)
@@ -80,7 +98,7 @@ def prepare(directory, model, cases):
         model=load(model / "config.json")["bio_profile"],
         registry=native["registry"],
         profile=native["profile_id"],
-        assets=inventory(model),
+        assets=assets,
         reference=ref["reference"],
         source=source,
         options=native["engine_options"],
