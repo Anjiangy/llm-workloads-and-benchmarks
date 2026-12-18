@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 from ..bio import BENCHMARK_ROOT
 from ..bio_acquire import require
 from .common import load, save
-from .policy import resolve, assess
+from .policy import resolve, assess, trend
 from .audit import verify
 
 
@@ -102,7 +102,8 @@ def run_job(folder, job, base, rotation):
         mode = job["mode"]
         limit = job.get("limit", 8)
         if mode == "stability":
-            run(path, model, fixture, limit, **job["settings"])
+            opts = dict(job["settings"])
+            run(path, model, fixture, limit, slo=opts.pop("slo_ms"), **opts)
         else:
             params = capacity_plan(**job["settings"]) if mode == "capacity" else None
             execute(path, mode, model, fixture, job.get("cpus"), limit, params)
@@ -110,4 +111,11 @@ def run_job(folder, job, base, rotation):
         path = resolve(base, job["input"])
     receipt = verify(path, job.get("sha256"))
     status, details = assess(job, load(path / "report.json"))
+    if "baseline" in job:
+        ref = job["baseline"]
+        other = resolve(base, ref["input"])
+        verify(other, ref["sha256"])
+        details["trend"] = trend(other, path)
+        if status == "passed" and not details["trend"]["comparable"]:
+            status = "insufficient"
     return status, details | {"seal": receipt["seal"]}

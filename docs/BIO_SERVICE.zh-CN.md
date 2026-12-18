@@ -65,3 +65,54 @@ CPU 条件下加入不中断的持续窗口，独立记录后续排空。该窗�
 
 另用原有离线 `study stability` 对同版本的 ESM2 短、长、混合用例重新校准，4 对完整启动，沿用原先 95%
 区间、顺序检查及规划可测降幅判据。标记需复核的用例不得据此自动裁决小幅变化。
+
+## 4.4 按风险选择回归任务
+
+在干净的 Benchmark 源码目录执行。PR 层仅需 Python、测试和 Bio 依赖。后三层沿用固定的设备环境和可信的 Scientist
+根目录。所有路径相对计划书所在目录解析。原件、计划与输出分开存放。输出路径在两个仓库外。
+
+```bash
+bio-benchmark service regression --tier pr --output "$RUN/pr"
+bio-benchmark service regression --tier device --plan device.json --output "$RUN/device"
+bio-benchmark service regression --tier periodic --plan periodic.json --rotation 0 --output "$RUN/periodic"
+bio-benchmark service regression --tier candidate --plan candidate.json --output "$RUN/candidate"
+```
+
+计划格式示例。归档摘要须来自可信发布清单。切勿以待验目录重新生成的哈希代替已登记摘要。
+
+```json
+{
+  "schema": "bio.regression.v1",
+  "tier": "periodic",
+  "jobs": [
+    {
+      "name": "rotation",
+      "kind": "core",
+      "groups": ["cells", "sequence_prototypes", "hyenadna_pooling"],
+      "reason": "轮换真实核心集，保留同一组中的初始化、故障和恢复"
+    }
+  ]
+}
+```
+
+每项填写唯一的 `name` 和说明覆盖原因的 `reason`。默认必测。例外需明确 `required: false`，仍保留状态。任务类型如下。
+
+| kind    | 适用场景及字段                                                                                                                                                                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cpu     | 运行独立的 Bio 测试集合并核对 JUnit。跳过、失败或空集合均不通过。PR 只允许此类任务                                                                                                                                                                               |
+| core    | 使用 `groups` 中第 `rotation % len(groups)` 个分组执行正式离线协议和遥测。单元素数组固定为必测组                                                                                                                                                                 |
+| measure | 重新测量 `mode` 为 probe、capacity 或 stability 的服务。指定 `model`、`fixture`、`fixture_sha256` 和可选 `limit`。容量填 `cpus` 以及 `settings` 中的 concurrency、rates、seconds、repeats、calls、slo_ms、confirm。持续负载填 pairs、seed、seconds、rate、slo_ms |
+| service | 从 `input` 目录用 `seal.json` 的外部 `sha256` 逐请求复算指定 `mode`。可固定 `oracle`、`max_age_h`。容量可加 `baseline`，其中同样写 input 和 sha256。仅在同配置、同 Scientist、时序正确时报告逐窗差异，不作配对收益推断                                           |
+| archive | 用 `input` 和 `sha256` 指定 analytics 的 delivery.tar.zst。检查证据清单、数值与报告字节                                                                                                                                                                          |
+
+设备层至少有一个必测的 core 或
+measure。对适配器改动加入同驱动对照。改动共享路径时追加不同执行机制的分组。周期任务用轮次选组，同时安排历史档案复放和服务边界复核。候选层显式列出承诺范围。计划不接受自定义命令。CI
+仅在默认分支、可信自托管机、仓库变量 `BIO_REGRESSION_ENABLED=true` 时开放设备层。主机配置 `BIO_REGRESSION_HOME`，其中放置 env.sh、各层同名
+JSON 和本地证据库，禁止 PR 运行器持有这些权限。周任务及手动触发共用设备互斥队列。一次运行保持同一轮次，另起流水线会新建目录。
+
+服务门槛指定 `min_rate` 和 `slo_ms`。持续负载还要指定 `seconds`。容量必须从最低档连续通过到目标档。缺少对应档位、时长不足、基准不匹配或过期记为
+insufficient，门槛未过记为 regression，内容错误或质量失败记为 failed。档案复算通过只说明证据可重建，保留原性能结论。
+
+每次落盘 `plan.json`、每项的 `attempt-NNNN`、`receipt-NNNN.json` 及最新状态
+`latest.json`。设备释放不明时阻塞后续设备作业。失败返回非零。修复缺项后用相同命令和
+`--resume`。已有成功项须匹配冻结计划、版本、依赖、回执与原件摘要。改变配置、代码或轮次应另起目录。失败尝试不覆盖，尚未写完的尝试不会当成成功使用。
