@@ -1,5 +1,6 @@
 """Local experiment receipts and an optional, user-approved browser hand-off."""
 
+from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import http.client
 import json
@@ -25,10 +26,29 @@ def validate_tag(tag):
     return tag
 
 
+def validate_goal(goal):
+    if goal is None:
+        return None
+    require(
+        isinstance(goal, str)
+        and re.fullmatch(
+            r"(success|correct|ttft|throughput|tail):[1-9][0-9]{0,8}", goal
+        )
+        is not None
+    )
+    metric, threshold = goal.split(":")
+    require(metric not in {"success", "correct"} or int(threshold) <= 100)
+    return goal
+
+
 def _quantile(values, fraction):
     values = sorted(values)
     if values:
-        return round(values[math.ceil(fraction * len(values)) - 1] / 1_000_000, 4)
+        # Match JS Number.toFixed(4) on the exact same binary64 milliseconds.
+        ms = values[math.ceil(fraction * len(values)) - 1] / 1_000_000
+        return float(
+            Decimal.from_float(ms).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+        )
     return None
 
 
@@ -41,6 +61,14 @@ def summary(report, study=None):
     rows = report["rows"]
     require(0 < len(rows) <= 5000)
     require(all(len(r) == 9 and r[8] in STATES for r in rows))
+    for row in rows:
+        require((row[8] == "not_sent") == (row[2] is None))
+        if row[8] == "ok":
+            require(all(type(row[i]) is int for i in (2, 3, 5, 6)))
+            require(0 <= row[2] <= row[3] <= row[5] and row[6] >= 0)
+            require(
+                row[4] is None or (type(row[4]) is int and row[3] <= row[4] <= row[5])
+            )
     ok = [r for r in rows if r[8] == "ok"]
     sent = [r for r in rows if r[2] is not None]
     finished = [
@@ -63,7 +91,9 @@ def summary(report, study=None):
             score["planned"] == len(rows)
             and score["correct_fraction"] == correct / len(rows)
         )
+    goal = validate_goal(report.get("goal"))
     result = {
+        **({"goal": goal} if goal else {}),
         "version": 2,
         "submitted": len(sent),
         "finished": len(finished),
@@ -192,7 +222,7 @@ def finish(directory, study, offer, *, terminal=None, send=hand_off):
             return "local"
         print(
             "是否回传本次摘要到研报站，供本人和指定审核人查看？"
-            "只发送配置、运行和环境摘要标识、组别、MOD、计数与性能质量统计。"
+            "只发送配置、运行和环境摘要标识、组别、MOD、目标阈值、计数与性能质量统计。"
             "不含原文、逐请求明细或密钥。[y/N] ",
             end="",
             file=sys.stderr,
