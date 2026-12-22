@@ -1,5 +1,7 @@
 # BioVLLM 离线评测平台
 
+先用[离线任务有效产出示例](BIO_QUALITY.zh-CN.md)区分原始吞吐、有效吞吐与未知结果。示例只需 Python 和本地 wheel。
+
 ## 从一个版本开始
 
 Scientist 提供引擎、任务注册、固定数据约定与参考实现。Benchmark 负责选测、分组运行、归档和复核。一个进程绑定一个 Scientist 副本。切换版本时使用独立的 Scientist

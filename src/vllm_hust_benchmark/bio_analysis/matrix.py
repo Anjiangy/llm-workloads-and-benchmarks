@@ -1,9 +1,9 @@
 """Build a single-version matrix. No averaging between workloads or campaigns."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
 
 from ..bio_acquire import require, save
 from ..bio_catalog import digest
@@ -84,7 +84,9 @@ def totals(core, studies):
     return counts
 
 
-def build(root, inputs):
+def build(root, inputs, *, legacy=False):
+    from ..bio_quality_inputs import campaign, historical, views
+
     inputs.paths()
     core = derive(inputs.campaign, inputs.telemetry) if inputs.campaign else None
     studies = {}
@@ -107,7 +109,7 @@ def build(root, inputs):
         require(key not in lookup, "Repeated campaign case")
         lookup[key] = item
     hist = connect(inputs.history, lookup) if inputs.history else None
-    return dict(
+    result = dict(
         schema=SCHEMA,
         evaluator={
             p.name: digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))
@@ -120,6 +122,12 @@ def build(root, inputs):
         studies=studies,
         history=hist,
     )
+    if not legacy:
+        result["output_quality"] = views(
+            campaign(inputs.campaign) if core else [],
+            historical(inputs.history, hist) if hist else [],
+        )
+    return result
 
 
 def write_reports(dest, matrix):

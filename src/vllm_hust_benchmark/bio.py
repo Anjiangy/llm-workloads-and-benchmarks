@@ -73,6 +73,11 @@ def source_snapshot(scientist, registry=None):
         "src/vllm_hust_benchmark/bio.py",
         "src/vllm_hust_benchmark/bio_catalog.py",
         "src/vllm_hust_benchmark/bio_report.py",
+        "src/vllm_hust_benchmark/bio_quality.py",
+        "src/vllm_hust_benchmark/bio_quality_inputs.py",
+        "src/vllm_hust_benchmark/bio_quality_report.py",
+        "src/vllm_hust_benchmark/bio_analysis/render.py",
+        "src/vllm_hust_benchmark/bio_analysis/views.py",
         "src/vllm_hust_benchmark/bio_pair.py",
         "src/vllm_hust_benchmark/bio_scientific.py",
         "tests/test_bio_scientific.py",
@@ -239,8 +244,12 @@ def run(args, scientist):
             raise ValueError(
                 "Scoped registry must explicitly capture its selected suite"
             )
+    from .bio_quality import SCHEMA
+
     manifest = {
         "schema_version": 2,
+        "quality_schema": SCHEMA,
+        "quality_prerequisites": getattr(args, "prerequisite", []),
         "registry": registry.identity(),
         "registry_source": str(args.registry.resolve()),
         "pilot": args.pilot,
@@ -626,6 +635,10 @@ def verify(output, scientist):
 
 
 def main():
+    if sys.argv[1:2] == ["quality"]:
+        from .bio_quality_report import main as quality_main
+
+        return quality_main(sys.argv[2:])
     if sys.argv[1:2] == ["service"]:
         from .bio_service.cli import main as service_main
 
@@ -680,7 +693,7 @@ def main():
             return platform_main()
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Also available: list, plan, preflight, resume, review, calibrate, qualify, compare, analyze, study, history, analytics, service. Use bio-benchmark analytics --help for offline reports and packages.",
+        epilog="Also available: list, plan, preflight, resume, review, calibrate, qualify, compare, analyze, study, history, analytics, quality, service. Use bio-benchmark analytics --help for offline reports and packages.",
     )
     parser.add_argument("command", choices=["check", "run", "verify", "report"])
     parser.add_argument(
@@ -692,6 +705,12 @@ def main():
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
     parser.add_argument("--suite", type=Path)
     parser.add_argument("--parent-suite", type=Path)
+    parser.add_argument(
+        "--prerequisite",
+        action="append",
+        default=[],
+        help="Case included only as a prerequisite",
+    )
     parser.add_argument("--registry", type=Path)
     parser.add_argument("--data", type=Path)
     parser.add_argument("--assets", type=Path)
@@ -758,8 +777,14 @@ def main():
         args.destination.mkdir(parents=True, exist_ok=False)
         write_json(args.destination / "summary.json", summary)
         (args.destination / "report.md").write_text(render_markdown(summary))
+        from .bio_quality_inputs import archive, views
+        from .bio_quality_report import write
         from .bio_scientific import export_artifacts
 
+        write(
+            args.destination,
+            summary.get("output_quality") or views([archive(args.output)]),
+        )
         export_artifacts(args.output, args.destination)
         passed = True
     print(
