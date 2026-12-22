@@ -243,6 +243,10 @@ def plan(repo, spec, history=None):
     changes = inventory(repo, spec)
     catalog = groups(repo, spec["base"], spec["head"])
     chosen = select(catalog, spec, changes)
+    if "gate" in spec:
+        from .bio_gate import check_contract
+
+        check_contract(spec["gate"], chosen["items"], spec["head"])
     cost = costs(chosen, read(history) if history else None, len(orders))
     return {
         "schema": SCHEMA,
