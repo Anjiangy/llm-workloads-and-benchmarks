@@ -1,7 +1,8 @@
 # 跨版本选测预览和配对统计
 
-`bio-benchmark trial` 读取两个已存在的 Scientist Git 提交，不导入候选代码。用它复核变更清单、检查测试成本，或对启动摘要做探索性统计。v2
-暂不采集真机数据、续跑正式实验或给出合入建议。复核已有的五项实验请走[旧协议](BIO_PAIRED.zh-CN.md)。
+`bio-benchmark trial plan` 和 `verify` 在离线模式下读取两个 Scientist
+提交。需要采集时，使用[独立启动与续跑](BIO_TRIAL_CAPTURE.zh-CN.md)中的 `trial collect`。原来的 `estimate`
+仅复算摘要，复核已有的五项实验请走[旧协议](BIO_PAIRED.zh-CN.md)。
 
 ## 生成计划
 
@@ -88,5 +89,5 @@ bio-benchmark trial estimate --plan preview/plan.json --sha256 "$PIN" \
    `effective_jobs_s` 为 B/A − 1。按 AB 和 BA 分层重采样 10000 次，给出逐项双侧 95% 百分位区间。每层不足两对时不报区间。质量未知的有效吞吐须填
    null，明确无效或未定义时填 0，存在空值或零产出时不计算倍率。
 
-所有统计均标注 `exploratory_only`、`calibration=not_verified` 与 `recommend=false`。请勿把预热请求当成独立样本，或用旧实验的 A/A
-支撑新候选。
+通过 `estimate` 生成的统计标注 `exploratory_only`、`calibration=not_verified` 与
+`recommend=false`。请勿把预热请求当成独立样本，或用旧实验的 A/A 支撑新候选。

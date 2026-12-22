@@ -310,8 +310,12 @@ def markdown(frozen):
 
 
 def main(argv):
+    if argv[:1] == ["collect"]:
+        from .bio_trial_live import main as collect
+
+        return collect(argv[1:])
     parser = argparse.ArgumentParser(
-        description="Freeze or recheck offline A/B selection without starting a device"
+        description="Freeze or recheck A/B selection. Use trial collect --help for local capture."
     )
     cmds = parser.add_subparsers(dest="action", required=True)
     analyzer = cmds.add_parser(
