@@ -70,10 +70,10 @@
       "name": "vllm-hust-workstation",
       "repo": "https://github.com/vLLM-HUST/vllm-hust-workstation",
       "group": "infrastructure",
-      "version": "main@1c461094",
+      "version": "main@84639a37",
       "source_branch": "main",
-      "source_commit_url": "https://github.com/vLLM-HUST/vllm-hust-workstation/commit/1c4610943da083eaf699bea95bb38b1edb389732",
-      "source_updated_at": "2026-12-21T03:06:50Z",
+      "source_commit_url": "https://github.com/vLLM-HUST/vllm-hust-workstation/commit/84639a37ed3850a5db3e3e2867c00fd6edfa2c8c",
+      "source_updated_at": "2026-12-22T08:58:46Z",
       "version_display_label": "Repository snapshot; not a production compatibility approval",
       "version_note_zh": "仓库 main 快照；不代表该组合已通过生产兼容性验证。"
     },
@@ -81,15 +81,15 @@
       "name": "llm-workloads-and-benchmarks",
       "repo": "https://github.com/vLLM-HUST/llm-workloads-and-benchmarks",
       "group": "infrastructure",
-      "version": "main@e8aeb8cc",
+      "version": "main@17849854",
       "source_branch": "main",
-      "source_commit_url": "https://github.com/vLLM-HUST/llm-workloads-and-benchmarks/commit/e8aeb8cc72b8fc27a3998d474f89296e19fed203",
-      "source_updated_at": "2026-12-21T08:47:08Z",
+      "source_commit_url": "https://github.com/vLLM-HUST/llm-workloads-and-benchmarks/commit/17849854fd6c988ac2546d13f3d4dd24152701ff",
+      "source_updated_at": "2026-12-21T14:43:10Z",
       "version_display_label": "Repository snapshot; not a production compatibility approval",
       "version_note_zh": "仓库 main 快照；不代表该组合已通过生产兼容性验证。"
     }
   ],
-  "updated_at": "2026-12-21T09:18:06Z",
+  "updated_at": "2026-12-22T09:16:54Z",
   "registry": {
     "name": "vllm-hust",
     "version": "0.17.2.post1",
