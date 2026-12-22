@@ -360,3 +360,32 @@ def test_failed_attempt_visible_without_coverage(tmp_path):
     assert summary["output_quality"]["current"] == []
     assert summary["output_quality"]["attempts"][0]["reason"] == "fixture failure"
     assert "fixture failure" in (tmp_path / "report.md").read_text()
+
+
+def test_history_requires_one_consistent_clock_pair():
+    import math
+    from vllm_hust_benchmark.bio_analysis.history import matches_history
+
+    rows = [
+        {"phase": "steady", "started_ns": 0, "finished_ns": 100000} for _ in range(10)
+    ]
+    seq = 0.0
+    for _ in rows:
+        seq += 0.1
+
+    def record(seconds):
+        return {
+            "steady_window_s": 0.0011,
+            "active_s": seconds,
+            "gap_share": 1 - seconds / 0.0011,
+            "steady": 10,
+        }
+
+    old = record(seq / 1000)
+    new = record(math.fsum([0.1] * 10) / 1000)
+    assert old["gap_share"] != new["gap_share"]
+    assert matches_history(old, new, rows)
+    assert matches_history(new, old, rows)
+    assert not matches_history(old | {"gap_share": new["gap_share"]}, new, rows)
+    assert not matches_history(old | {"steady": 9}, new, rows)
+    assert not matches_history(record(0.0010000000000002), new, rows)
